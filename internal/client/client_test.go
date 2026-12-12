@@ -1,0 +1,110 @@
+// Copyright (c) Xianpeng Shen
+// SPDX-License-Identifier: MPL-2.0
+
+package client
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+)
+
+func newTestClient(t *testing.T, h http.HandlerFunc) *Client {
+	t.Helper()
+	srv := httptest.NewServer(h)
+	t.Cleanup(srv.Close)
+	c, err := New(srv.URL, "secret", "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
+
+func TestNewValidates(t *testing.T) {
+	cases := []struct{ url, token string }{
+		{"", "t"},
+		{"https://bitbucket.example.com", ""},
+		{"ftp://bitbucket.example.com", "t"},
+	}
+	for _, tc := range cases {
+		if _, err := New(tc.url, tc.token, ""); err == nil {
+			t.Errorf("New(%q, %q) succeeded, want error", tc.url, tc.token)
+		}
+	}
+}
+
+func TestGetProjectGroupPermissionExactMatchAcrossPages(t *testing.T) {
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		if got := r.Header.Get("Authorization"); got != "Bearer secret" {
+			t.Errorf("Authorization = %q", got)
+		}
+		if r.URL.Path != "/rest/api/latest/projects/PROJ/permissions/groups" {
+			t.Errorf("path = %q", r.URL.Path)
+		}
+		if r.URL.Query().Get("filter") != "dev" {
+			t.Errorf("filter = %q", r.URL.Query().Get("filter"))
+		}
+		switch r.URL.Query().Get("start") {
+		case "0":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"isLastPage": false, "nextPageStart": 1,
+				"values": []any{map[string]any{"group": map[string]any{"name": "dev-ops"}, "permission": "PROJECT_ADMIN"}},
+			})
+		case "1":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"isLastPage": true,
+				"values":     []any{map[string]any{"group": map[string]any{"name": "dev"}, "permission": "PROJECT_WRITE"}},
+			})
+		default:
+			t.Errorf("unexpected start %q", r.URL.Query().Get("start"))
+		}
+	})
+
+	perm, found, err := c.GetProjectGroupPermission(t.Context(), "PROJ", "dev")
+	if err != nil || !found || perm != ProjectWrite {
+		t.Fatalf("got %q %v %v, want PROJECT_WRITE true nil", perm, found, err)
+	}
+}
+
+func TestGetProjectGroupPermissionNotFound(t *testing.T) {
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewEncoder(w).Encode(map[string]any{"isLastPage": true, "values": []any{}})
+	})
+	_, found, err := c.GetProjectGroupPermission(t.Context(), "PROJ", "nobody")
+	if err != nil || found {
+		t.Fatalf("got found=%v err=%v, want false nil", found, err)
+	}
+}
+
+func TestSetAndRevokeProjectGroupPermission(t *testing.T) {
+	var calls []string
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		calls = append(calls, r.Method+" "+r.URL.Query().Encode())
+		w.WriteHeader(http.StatusNoContent)
+	})
+	if err := c.SetProjectGroupPermission(t.Context(), "PROJ", "dev team", ProjectRead); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.RevokeProjectGroupPermission(t.Context(), "PROJ", "dev team"); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"PUT name=dev+team&permission=PROJECT_READ", "DELETE name=dev+team"}
+	if len(calls) != 2 || calls[0] != want[0] || calls[1] != want[1] {
+		t.Fatalf("calls = %v, want %v", calls, want)
+	}
+}
+
+func TestAPIErrorCarriesBitbucketMessage(t *testing.T) {
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNotFound)
+		_, _ = w.Write([]byte(`{"errors":[{"message":"Project NOPE does not exist."}]}`))
+	})
+	_, _, err := c.GetProjectGroupPermission(t.Context(), "NOPE", "dev")
+	if !IsNotFound(err) {
+		t.Fatalf("IsNotFound(%v) = false", err)
+	}
+	if got := err.Error(); got != "GET /rest/api/latest/projects/NOPE/permissions/groups: 404 Project NOPE does not exist." {
+		t.Fatalf("error = %q", got)
+	}
+}
