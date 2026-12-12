@@ -58,17 +58,21 @@ make test    # unit tests
 make lint    # golangci-lint
 ```
 
-Acceptance tests run against a real, throwaway Bitbucket Data Center instance:
+Acceptance tests run against a real, throwaway Bitbucket Data Center in Docker. You need Atlassian's
+[10-user, 3-hour timebomb license](https://developer.atlassian.com/platform/marketplace/timebomb-licenses-for-testing-server-apps/)
+for Bitbucket Data Center:
 
 ```shell
-export BITBUCKET_DC_URL=http://localhost:7990
-export BITBUCKET_DC_TOKEN=...
-export BITBUCKET_DC_TEST_PROJECT=TEST
-export BITBUCKET_DC_TEST_GROUP=test-group
-make testacc
+export BITBUCKET_DC_LICENSE='<timebomb license>'
+scripts/acc/start.sh                                   # starts atlassian/bitbucket on :7990
+(cd scripts/acc && npm install && node bootstrap.js) > acc.env   # project, group, token
+source acc.env
+make testacc                                           # uses terraform on PATH
+TF_ACC_TERRAFORM_PATH=$(command -v tofu) TF_ACC_PROVIDER_HOST=registry.opentofu.org make testacc
 ```
 
-Never point them at a production instance.
+CI runs the same steps with Terraform and OpenTofu when the `BITBUCKET_DC_LICENSE` repository secret is set.
+Never point acceptance tests at a production instance.
 
 ## Prior art
 

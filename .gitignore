@@ -33,3 +33,7 @@ website/vendor
 
 # Keep windows files with windows line endings
 *.winfile eol=crlf
+
+# acceptance bootstrap
+scripts/acc/node_modules/
+scripts/acc/package-lock.json
