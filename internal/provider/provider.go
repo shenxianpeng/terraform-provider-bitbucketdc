@@ -108,6 +108,9 @@ func (p *bitbucketDCProvider) Configure(ctx context.Context, req provider.Config
 func (p *bitbucketDCProvider) Resources(_ context.Context) []func() resource.Resource {
 	return []func() resource.Resource{
 		NewProjectPermissionGroupResource,
+		NewProjectPermissionUserResource,
+		NewRepositoryPermissionGroupResource,
+		NewRepositoryPermissionUserResource,
 	}
 }
 

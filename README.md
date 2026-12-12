@@ -39,8 +39,9 @@ The provider uses the standard plugin protocol, so the same binary works with bo
 | Resource | Status |
 | --- | --- |
 | `bitbucketdc_project_permission_group` | available |
-| `bitbucketdc_project_permission_user` | planned |
-| `bitbucketdc_repository_permission_group` / `_user` | planned |
+| `bitbucketdc_project_permission_user` | available |
+| `bitbucketdc_repository_permission_group` | available |
+| `bitbucketdc_repository_permission_user` | available |
 | `bitbucketdc_project_branch_permission` | planned |
 | `bitbucketdc_repository_branch_permission` | planned |
 | `bitbucketdc_default_reviewers` (project and repository) | planned |
@@ -65,7 +66,7 @@ for Bitbucket Data Center:
 ```shell
 export BITBUCKET_DC_LICENSE='<timebomb license>'
 scripts/acc/start.sh                                   # starts atlassian/bitbucket on :7990
-(cd scripts/acc && npm install && node bootstrap.js) > acc.env   # project, group, token
+(cd scripts/acc && npm install && node bootstrap.js) > acc.env   # project, repo, group, user, token
 source acc.env
 make testacc                                           # uses terraform on PATH
 TF_ACC_TERRAFORM_PATH=$(command -v tofu) TF_ACC_PROVIDER_HOST=registry.opentofu.org make testacc
