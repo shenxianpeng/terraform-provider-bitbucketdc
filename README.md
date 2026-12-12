@@ -46,10 +46,12 @@ The provider uses the standard plugin protocol, so the same binary works with bo
 | `bitbucketdc_project_permission_user` | available |
 | `bitbucketdc_repository_permission_group` | available |
 | `bitbucketdc_repository_permission_user` | available |
-| `bitbucketdc_project_branch_permission` | planned |
-| `bitbucketdc_repository_branch_permission` | planned |
-| `bitbucketdc_default_reviewers` (project and repository) | planned |
-| `bitbucketdc_merge_check` (project and repository) | planned |
+| `bitbucketdc_project_branch_permission` | available |
+| `bitbucketdc_repository_branch_permission` | available |
+| `bitbucketdc_project_default_reviewers` | available |
+| `bitbucketdc_repository_default_reviewers` | available |
+| `bitbucketdc_project_hook` (merge checks and pre-receive hooks) | available |
+| `bitbucketdc_repository_hook` (merge checks and pre-receive hooks) | available |
 
 Out of scope: instance administration such as licenses, mail servers and plugins.
 
