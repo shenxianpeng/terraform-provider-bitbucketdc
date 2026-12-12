@@ -35,18 +35,8 @@ const (
 	User  Principal = "users"
 )
 
-// PermissionScope is the project or repository a permission applies to.
-type PermissionScope struct {
-	ProjectKey     string
-	RepositorySlug string // empty for project permissions
-}
-
-func (s PermissionScope) path(p Principal) string {
-	base := "/rest/api/latest/projects/" + url.PathEscape(s.ProjectKey)
-	if s.RepositorySlug != "" {
-		base += "/repos/" + url.PathEscape(s.RepositorySlug)
-	}
-	return base + "/permissions/" + string(p)
+func (s Scope) permissionsPath(p Principal) string {
+	return s.apiPath() + "/permissions/" + string(p)
 }
 
 type permissionEntry struct {
@@ -68,9 +58,9 @@ func (e permissionEntry) name(p Principal) string {
 
 // GetPermission returns the explicit permission a group or user holds on a project or repository.
 // found is false when there is none.
-func (c *Client) GetPermission(ctx context.Context, scope PermissionScope, p Principal, name string) (permission string, found bool, err error) {
+func (c *Client) GetPermission(ctx context.Context, scope Scope, p Principal, name string) (permission string, found bool, err error) {
 	// The filter is a substring match, so compare names exactly.
-	entries, err := getAll[permissionEntry](ctx, c, scope.path(p), url.Values{"filter": {name}})
+	entries, err := getAll[permissionEntry](ctx, c, scope.permissionsPath(p), url.Values{"filter": {name}})
 	if err != nil {
 		return "", false, err
 	}
@@ -83,12 +73,12 @@ func (c *Client) GetPermission(ctx context.Context, scope PermissionScope, p Pri
 }
 
 // SetPermission grants or changes a permission.
-func (c *Client) SetPermission(ctx context.Context, scope PermissionScope, p Principal, name, permission string) error {
+func (c *Client) SetPermission(ctx context.Context, scope Scope, p Principal, name, permission string) error {
 	q := url.Values{"name": {name}, "permission": {permission}}
-	return c.do(ctx, http.MethodPut, scope.path(p), q, nil, nil)
+	return c.do(ctx, http.MethodPut, scope.permissionsPath(p), q, nil, nil)
 }
 
 // RevokePermission removes an explicit permission.
-func (c *Client) RevokePermission(ctx context.Context, scope PermissionScope, p Principal, name string) error {
-	return c.do(ctx, http.MethodDelete, scope.path(p), url.Values{"name": {name}}, nil, nil)
+func (c *Client) RevokePermission(ctx context.Context, scope Scope, p Principal, name string) error {
+	return c.do(ctx, http.MethodDelete, scope.permissionsPath(p), url.Values{"name": {name}}, nil, nil)
 }

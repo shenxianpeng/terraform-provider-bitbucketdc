@@ -61,7 +61,7 @@ func TestGetPermissionExactMatchAcrossPages(t *testing.T) {
 		}
 	})
 
-	perm, found, err := c.GetPermission(t.Context(), PermissionScope{ProjectKey: "PROJ"}, Group, "dev")
+	perm, found, err := c.GetPermission(t.Context(), Scope{ProjectKey: "PROJ"}, Group, "dev")
 	if err != nil || !found || perm != ProjectWrite {
 		t.Fatalf("got %q %v %v, want PROJECT_WRITE true nil", perm, found, err)
 	}
@@ -71,7 +71,7 @@ func TestGetPermissionNotFound(t *testing.T) {
 	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"isLastPage": true, "values": []any{}})
 	})
-	_, found, err := c.GetPermission(t.Context(), PermissionScope{ProjectKey: "PROJ"}, Group, "nobody")
+	_, found, err := c.GetPermission(t.Context(), Scope{ProjectKey: "PROJ"}, Group, "nobody")
 	if err != nil || found {
 		t.Fatalf("got found=%v err=%v, want false nil", found, err)
 	}
@@ -83,10 +83,10 @@ func TestSetAndRevokePermission(t *testing.T) {
 		calls = append(calls, r.Method+" "+r.URL.Query().Encode())
 		w.WriteHeader(http.StatusNoContent)
 	})
-	if err := c.SetPermission(t.Context(), PermissionScope{ProjectKey: "PROJ"}, Group, "dev team", ProjectRead); err != nil {
+	if err := c.SetPermission(t.Context(), Scope{ProjectKey: "PROJ"}, Group, "dev team", ProjectRead); err != nil {
 		t.Fatal(err)
 	}
-	if err := c.RevokePermission(t.Context(), PermissionScope{ProjectKey: "PROJ"}, Group, "dev team"); err != nil {
+	if err := c.RevokePermission(t.Context(), Scope{ProjectKey: "PROJ"}, Group, "dev team"); err != nil {
 		t.Fatal(err)
 	}
 	want := []string{"PUT name=dev+team&permission=PROJECT_READ", "DELETE name=dev+team"}
@@ -100,7 +100,7 @@ func TestAPIErrorCarriesBitbucketMessage(t *testing.T) {
 		w.WriteHeader(http.StatusNotFound)
 		_, _ = w.Write([]byte(`{"errors":[{"message":"Project NOPE does not exist."}]}`))
 	})
-	_, _, err := c.GetPermission(t.Context(), PermissionScope{ProjectKey: "NOPE"}, Group, "dev")
+	_, _, err := c.GetPermission(t.Context(), Scope{ProjectKey: "NOPE"}, Group, "dev")
 	if !IsNotFound(err) {
 		t.Fatalf("IsNotFound(%v) = false", err)
 	}
@@ -119,7 +119,7 @@ func TestRepositoryUserPermissionPath(t *testing.T) {
 			"values":     []any{map[string]any{"user": map[string]any{"name": "alice"}, "permission": "REPO_ADMIN"}},
 		})
 	})
-	perm, found, err := c.GetPermission(t.Context(), PermissionScope{ProjectKey: "PROJ", RepositorySlug: "my-repo"}, User, "alice")
+	perm, found, err := c.GetPermission(t.Context(), Scope{ProjectKey: "PROJ", RepositorySlug: "my-repo"}, User, "alice")
 	if err != nil || !found || perm != RepoAdmin {
 		t.Fatalf("got %q %v %v, want REPO_ADMIN true nil", perm, found, err)
 	}
