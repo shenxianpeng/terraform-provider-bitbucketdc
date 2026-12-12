@@ -1,5 +1,5 @@
 // Prepares a fresh Bitbucket DC for acceptance tests: a project, a group and
-// a repository, a user and an HTTP access token. Basic auth is off by default on recent Bitbucket
+// a repository, a licensed user and an HTTP access token. Basic auth is off by default on recent Bitbucket
 // versions, so this logs in through the web form with Playwright.
 // Prints shell exports for the acceptance test environment.
 const { chromium } = require('playwright');
@@ -37,18 +37,20 @@ const userPassword = require('crypto').randomBytes(18).toString('base64url');
     const r = await fetch(`/rest/api/latest/projects/${project}/repos`, { method: 'POST', headers: h, body: JSON.stringify({ name: repo }) });
     const q = new URLSearchParams({ name: user, password: userPassword, displayName: 'Acceptance User', emailAddress: `${user}@example.test`, addToDefaultGroup: 'false', notify: 'false' });
     const u = await fetch(`/rest/api/latest/admin/users?${q}`, { method: 'POST', headers: h });
+    // Branch permission exemptions only accept licensed users.
+    const l = await fetch(`/rest/api/latest/admin/permissions/users?${new URLSearchParams({ name: user, permission: 'LICENSED_USER' })}`, { method: 'PUT', headers: h });
     const t = await fetch('/rest/access-tokens/latest/users/admin', {
       method: 'PUT', headers: h,
       body: JSON.stringify({ name: `acc-${Date.now()}`, permissions: ['PROJECT_ADMIN', 'REPO_ADMIN'] }),
     });
-    return { project: p.status, group: g.status, repo: r.status, user: u.status, token: t.status, value: (await t.json()).token };
+    return { project: p.status, group: g.status, repo: r.status, user: u.status, licensed: l.status, token: t.status, value: (await t.json()).token };
   }, { project, group, repo, user, userPassword });
   await browser.close();
 
   const ok = [201, 409].includes(result.project) && result.group === 200 && [201, 409].includes(result.repo)
-    && [200, 204].includes(result.user) && result.token === 200 && result.value;
+    && [200, 204].includes(result.user) && result.licensed === 204 && result.token === 200 && result.value;
   if (!ok) {
-    console.error(`bootstrap failed: project=${result.project} group=${result.group} repo=${result.repo} user=${result.user} token=${result.token}`);
+    console.error(`bootstrap failed: project=${result.project} group=${result.group} repo=${result.repo} user=${result.user} licensed=${result.licensed} token=${result.token}`);
     process.exit(1);
   }
   console.log(`export BITBUCKET_DC_URL=${base}`);
