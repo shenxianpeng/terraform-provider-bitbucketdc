@@ -111,6 +111,12 @@ func (p *bitbucketDCProvider) Resources(_ context.Context) []func() resource.Res
 		NewProjectPermissionUserResource,
 		NewRepositoryPermissionGroupResource,
 		NewRepositoryPermissionUserResource,
+		NewProjectBranchPermissionResource,
+		NewRepositoryBranchPermissionResource,
+		NewProjectDefaultReviewersResource,
+		NewRepositoryDefaultReviewersResource,
+		NewProjectHookResource,
+		NewRepositoryHookResource,
 	}
 }
 

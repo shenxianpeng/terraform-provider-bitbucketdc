@@ -191,8 +191,8 @@ func (r *permissionResource) save(ctx context.Context, set func(context.Context,
 	return diags
 }
 
-func (r *permissionResource) scope(m permissionModel) client.PermissionScope {
-	return client.PermissionScope{ProjectKey: m.ProjectKey.ValueString(), RepositorySlug: m.RepositorySlug.ValueString()}
+func (r *permissionResource) scope(m permissionModel) client.Scope {
+	return client.Scope{ProjectKey: m.ProjectKey.ValueString(), RepositorySlug: m.RepositorySlug.ValueString()}
 }
 
 func (r *permissionResource) id(m permissionModel) string {
