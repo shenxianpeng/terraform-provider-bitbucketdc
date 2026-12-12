@@ -53,6 +53,53 @@ The provider uses the standard plugin protocol, so the same binary works with bo
 
 Out of scope: instance administration such as licenses, mail servers and plugins.
 
+## Migrating from the bitbucketserver provider
+
+If you manage Bitbucket with
+[gavinbunney/bitbucketserver](https://github.com/gavinbunney/terraform-provider-bitbucketserver),
+you can move to this provider without touching Bitbucket. The import IDs are the same; only the
+resource names and two argument names change.
+
+| bitbucketserver | bitbucketdc |
+|---|---|
+| `bitbucketserver_project_permissions_group` | `bitbucketdc_project_permission_group` |
+| `bitbucketserver_project_permissions_user` | `bitbucketdc_project_permission_user` |
+| `bitbucketserver_repository_permissions_group` | `bitbucketdc_repository_permission_group` |
+| `bitbucketserver_repository_permissions_user` | `bitbucketdc_repository_permission_user` |
+
+Arguments: `project` becomes `project_key`, `repository` becomes `repository_slug`.
+`group`, `user` and `permission` are unchanged.
+
+For each resource, replace the old block with a `removed` block, an `import` block and the new resource,
+then apply once:
+
+```hcl
+removed {
+  from = bitbucketserver_project_permissions_group.devs
+  lifecycle {
+    destroy = false
+  }
+}
+
+import {
+  to = bitbucketdc_project_permission_group.devs
+  id = "PLAT/developers" # same ID the old provider used
+}
+
+resource "bitbucketdc_project_permission_group" "devs" {
+  project_key = "PLAT"
+  group       = "developers"
+  permission  = "PROJECT_WRITE"
+}
+```
+
+Keep the old `provider "bitbucketserver"` block for this apply: the CLI still loads that provider to
+drop its resources from state. The plan should show only imports and forgotten resources, nothing to
+add, change or destroy. Afterwards, delete the `removed` and `import` blocks and the old provider.
+
+Tested against Bitbucket Data Center 11.0.0 with bitbucketserver 1.7.1, Terraform 1.14.3 and OpenTofu 1.13.10.
+Mappings for the other resources will be added here as they land.
+
 ## Development
 
 Requires Go (see `go.mod`).
@@ -78,12 +125,6 @@ TF_ACC_TERRAFORM_PATH=$(command -v tofu) TF_ACC_PROVIDER_HOST=registry.opentofu.
 
 CI runs the same steps with Terraform and OpenTofu when the `BITBUCKET_DC_LICENSE` repository secret is set.
 Never point acceptance tests at a production instance.
-
-## Prior art
-
-[gavinbunney/terraform-provider-bitbucketserver](https://github.com/gavinbunney/terraform-provider-bitbucketserver)
-(MPL-2.0, last released 2022) showed how much of the Bitbucket Server API can be driven from Terraform.
-This provider is a new implementation on the Terraform Plugin Framework.
 
 ## License
 
