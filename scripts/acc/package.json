@@ -1,0 +1,8 @@
+{
+  "name": "bitbucketdc-acc-bootstrap",
+  "private": true,
+  "description": "Prepares a throwaway Bitbucket Data Center for acceptance tests",
+  "dependencies": {
+    "playwright": "1.63.0"
+  }
+}

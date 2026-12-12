@@ -1,0 +1,76 @@
+name: Acceptance tests
+
+# Runs the provider against a real Bitbucket Data Center in Docker, with both
+# Terraform and OpenTofu. Needs the BITBUCKET_DC_LICENSE repository secret
+# (Atlassian's 3-hour timebomb license for Bitbucket Data Center).
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  acceptance:
+    name: 'Acceptance: ${{ matrix.cli }} ${{ matrix.version }}'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - cli: terraform
+            version: '1.14.3'
+          - cli: tofu
+            version: '1.13.10'
+    env:
+      BITBUCKET_DC_LICENSE: ${{ secrets.BITBUCKET_DC_LICENSE }}
+      CHECKPOINT_DISABLE: '1'
+    steps:
+      - name: Check for the license secret
+        id: license
+        run: |
+          if [ -z "$BITBUCKET_DC_LICENSE" ]; then
+            echo "::notice::BITBUCKET_DC_LICENSE is not set; skipping acceptance tests."
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.license.outputs.present == 'true'
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: steps.license.outputs.present == 'true'
+        with:
+          go-version-file: 'go.mod'
+          cache: true
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        if: steps.license.outputs.present == 'true' && matrix.cli == 'terraform'
+        with:
+          terraform_version: ${{ matrix.version }}
+          terraform_wrapper: false
+      - name: Install OpenTofu
+        if: steps.license.outputs.present == 'true' && matrix.cli == 'tofu'
+        run: scripts/acc/install-tofu.sh "${{ matrix.version }}" "$RUNNER_TEMP/bin" && echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Start Bitbucket Data Center
+        if: steps.license.outputs.present == 'true'
+        run: scripts/acc/start.sh
+      - name: Create test project, group and token
+        if: steps.license.outputs.present == 'true'
+        working-directory: scripts/acc
+        run: |
+          npm install --no-audit --no-fund
+          npx playwright install --with-deps chromium
+          node bootstrap.js > "$RUNNER_TEMP/acc.env"
+      - name: Run acceptance tests
+        if: steps.license.outputs.present == 'true'
+        run: |
+          source "$RUNNER_TEMP/acc.env"
+          echo "::add-mask::$BITBUCKET_DC_TOKEN"
+          export TF_ACC=1 TF_ACC_TERRAFORM_PATH="$(command -v ${{ matrix.cli }})"
+          if [ "${{ matrix.cli }}" = tofu ]; then export TF_ACC_PROVIDER_HOST=registry.opentofu.org; fi
+          go test -v -count=1 -run TestAcc ./...
+      - name: Bitbucket logs on failure
+        if: failure() && steps.license.outputs.present == 'true'
+        run: docker logs --tail 200 bitbucketdc-acc
