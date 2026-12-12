@@ -1,5 +1,5 @@
 // Copyright (c) Xianpeng Shen
-// SPDX-License-Identifier: MPL-2.0
+// SPDX-License-Identifier: Apache-2.0
 
 // Package provider implements the bitbucketdc Terraform / OpenTofu provider.
 package provider
@@ -108,6 +108,9 @@ func (p *bitbucketDCProvider) Configure(ctx context.Context, req provider.Config
 func (p *bitbucketDCProvider) Resources(_ context.Context) []func() resource.Resource {
 	return []func() resource.Resource{
 		NewProjectPermissionGroupResource,
+		NewProjectPermissionUserResource,
+		NewRepositoryPermissionGroupResource,
+		NewRepositoryPermissionUserResource,
 	}
 }
 

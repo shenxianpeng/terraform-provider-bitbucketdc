@@ -1,5 +1,5 @@
 // Copyright (c) Xianpeng Shen
-// SPDX-License-Identifier: MPL-2.0
+// SPDX-License-Identifier: Apache-2.0
 
 // Package client is a small REST client for Bitbucket Data Center.
 // It only covers the endpoints the provider needs.

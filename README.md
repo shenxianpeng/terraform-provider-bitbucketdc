@@ -1,5 +1,9 @@
 # terraform-provider-bitbucketdc
 
+[![Tests](https://github.com/shenxianpeng/terraform-provider-bitbucketdc/actions/workflows/test.yml/badge.svg)](https://github.com/shenxianpeng/terraform-provider-bitbucketdc/actions/workflows/test.yml)
+[![Acceptance tests](https://github.com/shenxianpeng/terraform-provider-bitbucketdc/actions/workflows/acceptance.yml/badge.svg)](https://github.com/shenxianpeng/terraform-provider-bitbucketdc/actions/workflows/acceptance.yml)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+
 An OpenTofu / Terraform provider for Bitbucket Data Center, focused on access control:
 project and repository permissions, branch permissions, default reviewers and merge checks.
 
@@ -39,8 +43,9 @@ The provider uses the standard plugin protocol, so the same binary works with bo
 | Resource | Status |
 | --- | --- |
 | `bitbucketdc_project_permission_group` | available |
-| `bitbucketdc_project_permission_user` | planned |
-| `bitbucketdc_repository_permission_group` / `_user` | planned |
+| `bitbucketdc_project_permission_user` | available |
+| `bitbucketdc_repository_permission_group` | available |
+| `bitbucketdc_repository_permission_user` | available |
 | `bitbucketdc_project_branch_permission` | planned |
 | `bitbucketdc_repository_branch_permission` | planned |
 | `bitbucketdc_default_reviewers` (project and repository) | planned |
@@ -65,7 +70,7 @@ for Bitbucket Data Center:
 ```shell
 export BITBUCKET_DC_LICENSE='<timebomb license>'
 scripts/acc/start.sh                                   # starts atlassian/bitbucket on :7990
-(cd scripts/acc && npm install && node bootstrap.js) > acc.env   # project, group, token
+(cd scripts/acc && npm install && node bootstrap.js) > acc.env   # project, repo, group, user, token
 source acc.env
 make testacc                                           # uses terraform on PATH
 TF_ACC_TERRAFORM_PATH=$(command -v tofu) TF_ACC_PROVIDER_HOST=registry.opentofu.org make testacc
@@ -82,4 +87,4 @@ This provider is a new implementation on the Terraform Plugin Framework.
 
 ## License
 
-[MPL-2.0](LICENSE)
+[Apache-2.0](LICENSE)

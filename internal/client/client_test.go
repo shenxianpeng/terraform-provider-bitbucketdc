@@ -1,5 +1,5 @@
 // Copyright (c) Xianpeng Shen
-// SPDX-License-Identifier: MPL-2.0
+// SPDX-License-Identifier: Apache-2.0
 
 package client
 
@@ -34,7 +34,7 @@ func TestNewValidates(t *testing.T) {
 	}
 }
 
-func TestGetProjectGroupPermissionExactMatchAcrossPages(t *testing.T) {
+func TestGetPermissionExactMatchAcrossPages(t *testing.T) {
 	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
 		if got := r.Header.Get("Authorization"); got != "Bearer secret" {
 			t.Errorf("Authorization = %q", got)
@@ -61,32 +61,32 @@ func TestGetProjectGroupPermissionExactMatchAcrossPages(t *testing.T) {
 		}
 	})
 
-	perm, found, err := c.GetProjectGroupPermission(t.Context(), "PROJ", "dev")
+	perm, found, err := c.GetPermission(t.Context(), PermissionScope{ProjectKey: "PROJ"}, Group, "dev")
 	if err != nil || !found || perm != ProjectWrite {
 		t.Fatalf("got %q %v %v, want PROJECT_WRITE true nil", perm, found, err)
 	}
 }
 
-func TestGetProjectGroupPermissionNotFound(t *testing.T) {
+func TestGetPermissionNotFound(t *testing.T) {
 	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"isLastPage": true, "values": []any{}})
 	})
-	_, found, err := c.GetProjectGroupPermission(t.Context(), "PROJ", "nobody")
+	_, found, err := c.GetPermission(t.Context(), PermissionScope{ProjectKey: "PROJ"}, Group, "nobody")
 	if err != nil || found {
 		t.Fatalf("got found=%v err=%v, want false nil", found, err)
 	}
 }
 
-func TestSetAndRevokeProjectGroupPermission(t *testing.T) {
+func TestSetAndRevokePermission(t *testing.T) {
 	var calls []string
 	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
 		calls = append(calls, r.Method+" "+r.URL.Query().Encode())
 		w.WriteHeader(http.StatusNoContent)
 	})
-	if err := c.SetProjectGroupPermission(t.Context(), "PROJ", "dev team", ProjectRead); err != nil {
+	if err := c.SetPermission(t.Context(), PermissionScope{ProjectKey: "PROJ"}, Group, "dev team", ProjectRead); err != nil {
 		t.Fatal(err)
 	}
-	if err := c.RevokeProjectGroupPermission(t.Context(), "PROJ", "dev team"); err != nil {
+	if err := c.RevokePermission(t.Context(), PermissionScope{ProjectKey: "PROJ"}, Group, "dev team"); err != nil {
 		t.Fatal(err)
 	}
 	want := []string{"PUT name=dev+team&permission=PROJECT_READ", "DELETE name=dev+team"}
@@ -100,11 +100,27 @@ func TestAPIErrorCarriesBitbucketMessage(t *testing.T) {
 		w.WriteHeader(http.StatusNotFound)
 		_, _ = w.Write([]byte(`{"errors":[{"message":"Project NOPE does not exist."}]}`))
 	})
-	_, _, err := c.GetProjectGroupPermission(t.Context(), "NOPE", "dev")
+	_, _, err := c.GetPermission(t.Context(), PermissionScope{ProjectKey: "NOPE"}, Group, "dev")
 	if !IsNotFound(err) {
 		t.Fatalf("IsNotFound(%v) = false", err)
 	}
 	if got := err.Error(); got != "GET /rest/api/latest/projects/NOPE/permissions/groups: 404 Project NOPE does not exist." {
 		t.Fatalf("error = %q", got)
+	}
+}
+
+func TestRepositoryUserPermissionPath(t *testing.T) {
+	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/rest/api/latest/projects/PROJ/repos/my-repo/permissions/users" {
+			t.Errorf("path = %q", r.URL.Path)
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"isLastPage": true,
+			"values":     []any{map[string]any{"user": map[string]any{"name": "alice"}, "permission": "REPO_ADMIN"}},
+		})
+	})
+	perm, found, err := c.GetPermission(t.Context(), PermissionScope{ProjectKey: "PROJ", RepositorySlug: "my-repo"}, User, "alice")
+	if err != nil || !found || perm != RepoAdmin {
+		t.Fatalf("got %q %v %v, want REPO_ADMIN true nil", perm, found, err)
 	}
 }

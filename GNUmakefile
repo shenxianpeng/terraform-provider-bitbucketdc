@@ -15,8 +15,8 @@ fmt:
 test:
 	go test -v -cover -timeout=120s ./...
 
-# Needs BITBUCKET_DC_URL, BITBUCKET_DC_TOKEN, BITBUCKET_DC_TEST_PROJECT and
-# BITBUCKET_DC_TEST_GROUP pointing at a throwaway Bitbucket Data Center instance.
+# Needs BITBUCKET_DC_URL, BITBUCKET_DC_TOKEN and BITBUCKET_DC_TEST_{PROJECT,REPO,GROUP,USER}
+# pointing at a throwaway Bitbucket Data Center instance.
 testacc:
 	TF_ACC=1 go test -v -cover -timeout 30m ./...
 

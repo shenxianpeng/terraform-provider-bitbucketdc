@@ -1,5 +1,5 @@
 // Copyright (c) Xianpeng Shen
-// SPDX-License-Identifier: MPL-2.0
+// SPDX-License-Identifier: Apache-2.0
 
 package provider
 
@@ -22,7 +22,7 @@ var testAccProtoV6ProviderFactories = map[string]func() (tfprotov6.ProviderServe
 // testAccPreCheck skips acceptance tests unless a Bitbucket DC test instance is configured.
 func testAccPreCheck(t *testing.T) {
 	t.Helper()
-	for _, v := range []string{envServerURL, envToken, "BITBUCKET_DC_TEST_PROJECT", "BITBUCKET_DC_TEST_GROUP"} {
+	for _, v := range []string{envServerURL, envToken, "BITBUCKET_DC_TEST_PROJECT", "BITBUCKET_DC_TEST_REPO", "BITBUCKET_DC_TEST_GROUP", "BITBUCKET_DC_TEST_USER"} {
 		if os.Getenv(v) == "" {
 			t.Skipf("%s is not set; acceptance tests need a Bitbucket Data Center test instance", v)
 		}
