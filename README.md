@@ -1,5 +1,9 @@
 # terraform-provider-bitbucketdc
 
+[![Tests](https://github.com/shenxianpeng/terraform-provider-bitbucketdc/actions/workflows/test.yml/badge.svg)](https://github.com/shenxianpeng/terraform-provider-bitbucketdc/actions/workflows/test.yml)
+[![Acceptance tests](https://github.com/shenxianpeng/terraform-provider-bitbucketdc/actions/workflows/acceptance.yml/badge.svg)](https://github.com/shenxianpeng/terraform-provider-bitbucketdc/actions/workflows/acceptance.yml)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+
 An OpenTofu / Terraform provider for Bitbucket Data Center, focused on access control:
 project and repository permissions, branch permissions, default reviewers and merge checks.
 
@@ -83,4 +87,4 @@ This provider is a new implementation on the Terraform Plugin Framework.
 
 ## License
 
-[MPL-2.0](LICENSE)
+[Apache-2.0](LICENSE)
