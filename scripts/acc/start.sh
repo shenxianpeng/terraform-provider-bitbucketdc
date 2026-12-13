@@ -28,6 +28,12 @@ for _ in $(seq 1 60); do
     echo "Bitbucket is running."
     exit 0
   fi
+  if docker logs "$NAME" 2>&1 | grep -q 'setup.license in bitbucket.properties is not valid'; then
+    echo "Bitbucket rejected BITBUCKET_DC_LICENSE. Use the Bitbucket Data Center timebomb license from" >&2
+    echo "https://developer.atlassian.com/platform/marketplace/timebomb-licenses-for-testing-server-apps/" >&2
+    docker logs "$NAME" 2>&1 | grep -E '(WARN|ERROR).*[Ll]icense' | tail -3 >&2
+    exit 1
+  fi
   sleep 5
 done
 echo "Bitbucket did not start in time" >&2
