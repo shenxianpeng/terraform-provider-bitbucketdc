@@ -1,0 +1,46 @@
+name: Bug report
+description: Something the provider does wrong
+labels: [bug]
+body:
+  - type: input
+    id: provider
+    attributes:
+      label: Provider version
+      placeholder: v0.1.0
+    validations:
+      required: true
+  - type: input
+    id: bitbucket
+    attributes:
+      label: Bitbucket Data Center version
+      placeholder: "9.4.3"
+    validations:
+      required: true
+  - type: input
+    id: cli
+    attributes:
+      label: OpenTofu or Terraform version
+      placeholder: tofu 1.13.10
+    validations:
+      required: true
+  - type: textarea
+    id: config
+    attributes:
+      label: Configuration
+      description: The smallest configuration that shows the problem. Remove tokens and internal hostnames.
+      render: terraform
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened
+      description: Plan or apply output. `TF_LOG=DEBUG` output helps; remove the token first.
+    validations:
+      required: true
