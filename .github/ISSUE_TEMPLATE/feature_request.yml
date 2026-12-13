@@ -1,0 +1,21 @@
+name: Feature request
+description: A Bitbucket setting you want to manage that the provider does not cover yet
+labels: [enhancement]
+body:
+  - type: textarea
+    id: setting
+    attributes:
+      label: What do you want to manage?
+      description: The Bitbucket setting, and where you change it in the UI today.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why
+      description: How many projects or repositories this affects, and what goes wrong when it is set by hand.
+  - type: textarea
+    id: api
+    attributes:
+      label: REST API
+      description: The Bitbucket Data Center REST endpoint for it, if you know it.
