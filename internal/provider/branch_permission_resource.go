@@ -98,7 +98,8 @@ func (r *branchPermissionResource) Schema(_ context.Context, _ resource.SchemaRe
 	}
 	attrs["type"] = schema.StringAttribute{
 		MarkdownDescription: "What is restricted: `read-only` (no pushes), `no-deletes` (branch cannot be deleted), " +
-			"`fast-forward-only` (no history rewrites) or `pull-request-only` (changes only through pull requests).",
+			"`fast-forward-only` (no history rewrites), `pull-request-only` (changes only through pull requests) " +
+			"or `no-creates` (matching branches cannot be created).",
 		Required:      true,
 		Validators:    []validator.String{stringvalidator.OneOf(client.RestrictionTypes...)},
 		PlanModifiers: []planmodifier.String{replace},

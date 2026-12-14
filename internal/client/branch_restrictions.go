@@ -15,10 +15,11 @@ const (
 	RestrictNoDeletes       = "no-deletes"
 	RestrictFastForwardOnly = "fast-forward-only"
 	RestrictPullRequestOnly = "pull-request-only"
+	RestrictNoCreates       = "no-creates"
 )
 
 // RestrictionTypes lists the valid branch restriction types.
-var RestrictionTypes = []string{RestrictReadOnly, RestrictNoDeletes, RestrictFastForwardOnly, RestrictPullRequestOnly}
+var RestrictionTypes = []string{RestrictReadOnly, RestrictNoDeletes, RestrictFastForwardOnly, RestrictPullRequestOnly, RestrictNoCreates}
 
 // BranchRestriction is a branch permission. Users, Groups and AccessKeyIDs
 // are exempt from it.
