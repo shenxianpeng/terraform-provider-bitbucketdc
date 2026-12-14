@@ -98,6 +98,26 @@ resource "bitbucketdc_project_branch_permission" "test" {
 					statecheck.ExpectKnownValue(addr, tfjsonpath.New("matcher_id"), knownvalue.StringExact(client.AnyRefMatcherID)),
 				},
 			},
+			{
+				// no-creates stops matching branches from being created.
+				Config: fmt.Sprintf(`
+resource "bitbucketdc_project_branch_permission" "test" {
+  project_key   = %q
+  type          = "no-creates"
+  matcher_type  = "PATTERN"
+  matcher_id    = "feature/*"
+  exempt_groups = [%q]
+}
+`, e.project, e.group),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{plancheck.ExpectResourceAction(addr, plancheck.ResourceActionDestroyBeforeCreate)},
+				},
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue(addr, tfjsonpath.New("type"), knownvalue.StringExact("no-creates")),
+					statecheck.ExpectKnownValue(addr, tfjsonpath.New("matcher_id"), knownvalue.StringExact("feature/*")),
+				},
+			},
+			{ResourceName: addr, ImportState: true, ImportStateVerify: true},
 		},
 	})
 }
