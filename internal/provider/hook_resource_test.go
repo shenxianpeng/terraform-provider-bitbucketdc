@@ -7,12 +7,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"reflect"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/statecheck"
+	"github.com/hashicorp/terraform-plugin-testing/terraform"
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 	"github.com/shenxianpeng/terraform-provider-bitbucketdc/internal/client"
 )
@@ -163,6 +165,88 @@ resource "bitbucketdc_repository_hook" "test" {
 					PreApply: []plancheck.PlanCheck{plancheck.ExpectResourceAction(addr, plancheck.ResourceActionNoop)},
 				},
 			},
+		},
+	})
+}
+
+// testAccStoredHookSettings checks the settings Bitbucket stores for a repository hook.
+func testAccStoredHookSettings(t *testing.T, key string, want map[string]any) resource.TestCheckFunc {
+	return func(*terraform.State) error {
+		e := testAccEnv()
+		raw, err := testAccClient(t).GetHookSettings(t.Context(), client.Scope{ProjectKey: e.project, RepositorySlug: e.repo}, key)
+		if err != nil {
+			return err
+		}
+		var got map[string]any
+		if err := json.Unmarshal(raw, &got); err != nil {
+			return err
+		}
+		if !reflect.DeepEqual(got, want) {
+			return fmt.Errorf("stored settings %v, want %v", got, want)
+		}
+		return nil
+	}
+}
+
+// Secrets stored in hook settings stay out of state and survive edits to
+// the other settings.
+func TestAccRepositoryHookSecrets(t *testing.T) {
+	e := testAccEnv()
+	addr := "bitbucketdc_repository_hook.test"
+	config := func(extra string) string {
+		return fmt.Sprintf(`
+resource "bitbucketdc_repository_hook" "test" {
+  project_key     = %q
+  repository_slug = %q
+  hook_key        = %q
+  enabled         = true
+%s
+}
+`, e.project, e.repo, minApprovalsHook, extra)
+	}
+	resource.Test(t, resource.TestCase{
+		PreCheck: func() {
+			testAccPreCheck(t)
+			scope := client.Scope{ProjectKey: e.project, RepositorySlug: e.repo}
+			stored := json.RawMessage(`{"requiredCount":"2","apiToken":"stored-secret"}`)
+			if err := testAccClient(t).EnableHook(t.Context(), scope, minApprovalsHook, stored); err != nil {
+				t.Fatal(err)
+			}
+		},
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		CheckDestroy:             testAccRepositoryHookInherited(t),
+		Steps: []resource.TestStep{
+			{
+				// Import leaves the token out of settings.
+				Config: fmt.Sprintf(`
+import {
+  to = bitbucketdc_repository_hook.test
+  id = "%s/%s/%s"
+}
+`, e.project, e.repo, minApprovalsHook) + config(`  settings = jsonencode({ requiredCount = "2" })`),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{plancheck.ExpectResourceAction(addr, plancheck.ResourceActionNoop)},
+				},
+				ConfigStateChecks: []statecheck.StateCheck{
+					statecheck.ExpectKnownValue(addr, tfjsonpath.New("settings"), knownvalue.StringExact(`{"requiredCount":"2"}`)),
+					statecheck.ExpectKnownValue(addr, tfjsonpath.New("sensitive_settings"), knownvalue.Null()),
+				},
+			},
+			{
+				// Changing other settings keeps the stored token.
+				Config: config(`  settings = jsonencode({ requiredCount = "3" })`),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{plancheck.ExpectResourceAction(addr, plancheck.ResourceActionUpdate)},
+				},
+				Check: testAccStoredHookSettings(t, minApprovalsHook, map[string]any{"requiredCount": "3", "apiToken": "stored-secret"}),
+			},
+			{
+				// sensitive_settings sets it.
+				Config: config(`  settings           = jsonencode({ requiredCount = "3" })
+  sensitive_settings = jsonencode({ apiToken = "new-secret" })`),
+				Check: testAccStoredHookSettings(t, minApprovalsHook, map[string]any{"requiredCount": "3", "apiToken": "new-secret"}),
+			},
+			{ResourceName: addr, ImportState: true, ImportStateVerify: true, ImportStateVerifyIgnore: []string{"sensitive_settings"}},
 		},
 	})
 }
