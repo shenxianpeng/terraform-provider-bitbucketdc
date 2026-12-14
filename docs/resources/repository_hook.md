@@ -25,6 +25,40 @@ Built-in keys in Bitbucket 11 include:
 | Verify commit signature | `com.atlassian.bitbucket.server.bitbucket-bundled-hooks:verify-commit-signature-hook` |
 | Verify committer | `com.atlassian.bitbucket.server.bitbucket-bundled-hooks:verify-committer-hook` |
 
+## Secrets in settings
+
+Some plugins keep credentials in hook settings, for example the Mirror Hook's `password0`.
+Put those keys in `sensitive_settings` instead of `settings`:
+
+```terraform
+resource "bitbucketdc_repository_hook" "mirror" {
+  project_key     = "PLAT"
+  repository_slug = "payments-api"
+  hook_key        = "com.englishtown.stash-hook-mirror:mirror-repository-hook"
+  enabled         = true
+  settings = jsonencode({
+    mirrorRepoUrl0 = "https://mirror.example.com/scm/plat/payments-api.git"
+    username0      = "mirror-bot"
+    refspec0       = "+refs/heads/*:refs/heads/*"
+  })
+  sensitive_settings = jsonencode({
+    password0 = var.mirror_password
+  })
+}
+```
+
+How secrets are handled:
+
+- When reading, including import and `-generate-config-out`, keys in `sensitive_settings` and keys whose names
+  contain password, passwd, secret, token, credential, private key or API key are never copied into `settings`.
+  Listing such a key in `settings` opts it out, with a warning.
+- When saving, secret-looking keys already stored in Bitbucket that the configuration does not mention are sent
+  back unchanged, so editing `settings` does not wipe a password set elsewhere. To change or clear one, set it
+  explicitly in `sensitive_settings`, for example to `""`.
+- `sensitive_settings` is never compared with Bitbucket, so a plugin that encrypts values on save does not
+  cause a permanent diff, and changes made in the UI are not detected.
+- Sensitive values are still written to state. Use encrypted remote state or OpenTofu state encryption.
+
 ## Example Usage
 
 ```terraform
@@ -48,7 +82,8 @@ resource "bitbucketdc_repository_hook" "no_force_push" {
 
 ### Optional
 
-- `settings` (String) The hook's configuration as JSON, usually written with `jsonencode()`. Leave it out for hooks without settings, or to leave stored settings alone. Settings read from Bitbucket are normalized to `jsonencode()` form (sorted keys, `<`, `>` and `&` escaped), so an imported hook matches a `jsonencode()` configuration. Values are compared as Bitbucket stores them, so `"2"` and `2` differ.
+- `settings` (String) The hook's configuration as JSON, usually written with `jsonencode()`. Leave it out for hooks without settings, or to leave stored settings alone. Settings read from Bitbucket are normalized to `jsonencode()` form (sorted keys, `<`, `>` and `&` escaped), so an imported hook matches a `jsonencode()` configuration. Keys that look like secrets (names containing password, secret, token, credential, private key or API key) are left out when reading unless they are listed here; see `sensitive_settings`. Values are compared as Bitbucket stores them, so `"2"` and `2` differ.
+- `sensitive_settings` (String, Sensitive) Secret settings as a JSON object, merged with `settings` when saving, for example a mirror password. Hidden in plan output, but stored in state like any sensitive value. Never read back from Bitbucket, so changes made outside OpenTofu/Terraform are not detected. Keys must not also be in `settings`.
 
 ### Read-Only
 
