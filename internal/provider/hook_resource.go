@@ -4,6 +4,7 @@
 package provider
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -92,6 +93,8 @@ func (r *hookResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 	attrs["settings"] = schema.StringAttribute{
 		MarkdownDescription: "The hook's configuration as JSON, usually written with `jsonencode()`. " +
 			"Leave it out for hooks without settings, or to leave stored settings alone. " +
+			"Settings read from Bitbucket are normalized to `jsonencode()` form (sorted keys, `<`, `>` and `&` escaped), " +
+			"so an imported hook matches a `jsonencode()` configuration. " +
 			"Values are compared as Bitbucket stores them, so `\"2\"` and `2` differ.",
 		CustomType: jsontypes.NormalizedType{},
 		Optional:   true,
@@ -179,7 +182,12 @@ func (r *hookResource) Read(ctx context.Context, req resource.ReadRequest, resp 
 		if len(raw) == 0 {
 			m.Settings = jsontypes.NewNormalizedNull()
 		} else {
-			m.Settings = jsontypes.NewNormalizedValue(string(raw))
+			canonical, err := canonicalJSON(raw)
+			if err != nil {
+				resp.Diagnostics.AddError("Could not read hook settings", err.Error())
+				return
+			}
+			m.Settings = jsontypes.NewNormalizedValue(canonical)
 		}
 	}
 	if imported != nil {
@@ -187,6 +195,21 @@ func (r *hookResource) Read(ctx context.Context, req resource.ReadRequest, resp 
 	}
 	m.ID = types.StringValue(m.id(r.repository, key))
 	resp.Diagnostics.Append(m.fields(r.repository).save(ctx, resp.State.SetAttribute)...)
+}
+
+// canonicalJSON re-encodes JSON the way jsonencode() does: sorted object keys
+// and <, >, & escaped. settings is not Computed, so a plan compares it with the
+// configuration byte for byte; state read from Bitbucket has to match.
+// UseNumber keeps numbers as written.
+func canonicalJSON(raw []byte) (string, error) {
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.UseNumber()
+	var v any
+	if err := dec.Decode(&v); err != nil {
+		return "", err
+	}
+	out, err := json.Marshal(v)
+	return string(out), err
 }
 
 func (r *hookResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
