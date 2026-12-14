@@ -48,7 +48,7 @@ resource "bitbucketdc_repository_hook" "no_force_push" {
 
 ### Optional
 
-- `settings` (String) The hook's configuration as JSON, usually written with `jsonencode()`. Leave it out for hooks without settings, or to leave stored settings alone. Values are compared as Bitbucket stores them, so `"2"` and `2` differ.
+- `settings` (String) The hook's configuration as JSON, usually written with `jsonencode()`. Leave it out for hooks without settings, or to leave stored settings alone. Settings read from Bitbucket are normalized to `jsonencode()` form (sorted keys, `<`, `>` and `&` escaped), so an imported hook matches a `jsonencode()` configuration. Values are compared as Bitbucket stores them, so `"2"` and `2` differ.
 
 ### Read-Only
 

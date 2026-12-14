@@ -4,6 +4,7 @@
 package provider
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"testing"
@@ -76,6 +77,19 @@ resource "bitbucketdc_project_hook" "test" {
 	})
 }
 
+func testAccRepositoryHookInherited(t *testing.T) resource.TestCheckFunc {
+	return testAccCheckGone(t, "bitbucketdc_repository_hook", func(c *client.Client, a map[string]string) error {
+		h, err := c.GetHook(t.Context(), scopeFromAttrs(a), a["hook_key"])
+		if err != nil {
+			return err
+		}
+		if h.Scope != "PROJECT" {
+			return fmt.Errorf("repository still has its own setting (scope %s)", h.Scope)
+		}
+		return nil
+	})
+}
+
 func TestAccRepositoryHook(t *testing.T) {
 	e := testAccEnv()
 	addr := "bitbucketdc_repository_hook.test"
@@ -93,16 +107,7 @@ resource "bitbucketdc_repository_hook" "test" {
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		// Removing the resource hands the hook back to the project.
-		CheckDestroy: testAccCheckGone(t, "bitbucketdc_repository_hook", func(c *client.Client, a map[string]string) error {
-			h, err := c.GetHook(t.Context(), scopeFromAttrs(a), a["hook_key"])
-			if err != nil {
-				return err
-			}
-			if h.Scope != "PROJECT" {
-				return fmt.Errorf("repository still has its own setting (scope %s)", h.Scope)
-			}
-			return nil
-		}),
+		CheckDestroy: testAccRepositoryHookInherited(t),
 		Steps: []resource.TestStep{
 			{
 				Config: config(true),
@@ -116,6 +121,46 @@ resource "bitbucketdc_repository_hook" "test" {
 				Config: config(false),
 				ConfigStateChecks: []statecheck.StateCheck{
 					statecheck.ExpectKnownValue(addr, tfjsonpath.New("enabled"), knownvalue.Bool(false)),
+				},
+			},
+		},
+	})
+}
+
+// Bitbucket returns hook settings compact and in its own key order, with
+// <, > and & unescaped. An import must still match jsonencode() exactly.
+func TestAccRepositoryHookImportMatchesJSONEncode(t *testing.T) {
+	e := testAccEnv()
+	addr := "bitbucketdc_repository_hook.test"
+	resource.Test(t, resource.TestCase{
+		PreCheck: func() {
+			testAccPreCheck(t)
+			scope := client.Scope{ProjectKey: e.project, RepositorySlug: e.repo}
+			stored := json.RawMessage(`{"zeta":"x<y>&z","requiredCount":"2","alpha":"a"}`)
+			if err := testAccClient(t).EnableHook(t.Context(), scope, minApprovalsHook, stored); err != nil {
+				t.Fatal(err)
+			}
+		},
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		CheckDestroy:             testAccRepositoryHookInherited(t),
+		Steps: []resource.TestStep{
+			{
+				Config: fmt.Sprintf(`
+import {
+  to = bitbucketdc_repository_hook.test
+  id = "%[1]s/%[2]s/%[3]s"
+}
+
+resource "bitbucketdc_repository_hook" "test" {
+  project_key     = %[1]q
+  repository_slug = %[2]q
+  hook_key        = %[3]q
+  enabled         = true
+  settings        = jsonencode({ zeta = "x<y>&z", requiredCount = "2", alpha = "a" })
+}
+`, e.project, e.repo, minApprovalsHook),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{plancheck.ExpectResourceAction(addr, plancheck.ResourceActionNoop)},
 				},
 			},
 		},
