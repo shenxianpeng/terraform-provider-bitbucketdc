@@ -31,7 +31,7 @@ resource "bitbucketdc_repository_branch_permission" "release_via_pr" {
 
 - `project_key` (String) Project key, for example `PLAT`. Changing it replaces the resource.
 - `repository_slug` (String) Repository slug, as it appears in the clone URL. Changing it replaces the resource.
-- `type` (String) What is restricted: `read-only` (no pushes), `no-deletes` (branch cannot be deleted), `fast-forward-only` (no history rewrites) or `pull-request-only` (changes only through pull requests). Changing it replaces the resource.
+- `type` (String) What is restricted: `read-only` (no pushes), `no-deletes` (branch cannot be deleted), `fast-forward-only` (no history rewrites), `pull-request-only` (changes only through pull requests) or `no-creates` (matching branches cannot be created). Changing it replaces the resource.
 - `matcher_type` (String) How the branch is matched: `ANY_REF` (every branch), `BRANCH` (one branch, by full ref such as `refs/heads/main`), `PATTERN` (a branch pattern such as `release/*`), `MODEL_BRANCH` (`development` or `production` from the branching model) or `MODEL_CATEGORY` (`FEATURE`, `BUGFIX`, `HOTFIX` or `RELEASE` from the branching model). Changing it replaces the resource.
 
 ### Optional
