@@ -24,6 +24,7 @@ type Client struct {
 	token     string
 	http      *http.Client
 	userAgent string
+	retry     retryPolicy
 }
 
 // New returns a client for serverURL that authenticates with an HTTP access token.
@@ -46,6 +47,7 @@ func New(serverURL, token, userAgent string) (*Client, error) {
 		token:     token,
 		http:      &http.Client{Timeout: 60 * time.Second},
 		userAgent: userAgent,
+		retry:     defaultRetryPolicy(),
 	}, nil
 }
 
@@ -78,27 +80,49 @@ type errorBody struct {
 }
 
 // do sends a request and decodes a JSON answer into out when out is not nil.
+// Rate limiting (429) and gateway errors are retried; see retry.go.
 func (c *Client) do(ctx context.Context, method, path string, query url.Values, body, out any) error {
 	u := *c.baseURL
 	u.Path = c.baseURL.Path + path
 	u.RawQuery = query.Encode()
 
-	var reader io.Reader
+	var payload []byte
 	if body != nil {
 		buf, err := json.Marshal(body)
 		if err != nil {
 			return fmt.Errorf("encode request body: %w", err)
 		}
-		reader = bytes.NewReader(buf)
+		payload = buf
 	}
 
-	req, err := http.NewRequestWithContext(ctx, method, u.String(), reader)
+	for attempt := 1; ; attempt++ {
+		resp, data, err := c.send(ctx, method, u.String(), payload)
+		retry, delay := c.retry.next(method, attempt, resp, err)
+		if !retry {
+			if err != nil {
+				return err
+			}
+			return c.decode(method, path, resp.StatusCode, data, out)
+		}
+		if err := c.retry.wait(ctx, delay); err != nil {
+			return err
+		}
+	}
+}
+
+// send makes one attempt. The body is rebuilt from payload every time.
+func (c *Client) send(ctx context.Context, method, rawURL string, payload []byte) (*http.Response, []byte, error) {
+	var reader io.Reader
+	if payload != nil {
+		reader = bytes.NewReader(payload)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, rawURL, reader)
 	if err != nil {
-		return err
+		return nil, nil, err
 	}
 	req.Header.Set("Authorization", "Bearer "+c.token)
 	req.Header.Set("Accept", "application/json")
-	if body != nil {
+	if payload != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
 	if c.userAgent != "" {
@@ -107,17 +131,20 @@ func (c *Client) do(ctx context.Context, method, path string, query url.Values, 
 
 	resp, err := c.http.Do(req)
 	if err != nil {
-		return err
+		return nil, nil, err
 	}
 	defer resp.Body.Close()
-
 	data, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return fmt.Errorf("read response: %w", err)
+		return nil, nil, fmt.Errorf("read response: %w", err)
 	}
+	return resp, data, nil
+}
 
-	if resp.StatusCode < 200 || resp.StatusCode > 299 {
-		apiErr := &APIError{StatusCode: resp.StatusCode, Method: method, Path: path}
+// decode turns a final answer into an APIError or decodes it into out.
+func (c *Client) decode(method, path string, status int, data []byte, out any) error {
+	if status < 200 || status > 299 {
+		apiErr := &APIError{StatusCode: status, Method: method, Path: path}
 		var eb errorBody
 		if json.Unmarshal(data, &eb) == nil {
 			for _, e := range eb.Errors {

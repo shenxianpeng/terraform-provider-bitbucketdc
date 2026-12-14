@@ -3,3 +3,4 @@
 - Provider configuration: `server_url` and `token`, with `BITBUCKET_DC_URL` and `BITBUCKET_DC_TOKEN` fallbacks.
 - New resources: `bitbucketdc_project_permission_group`, `bitbucketdc_project_permission_user`, `bitbucketdc_repository_permission_group`, `bitbucketdc_repository_permission_user`.
 - New resources: `bitbucketdc_project_branch_permission`, `bitbucketdc_repository_branch_permission`, `bitbucketdc_project_default_reviewers`, `bitbucketdc_repository_default_reviewers`, `bitbucketdc_project_hook`, `bitbucketdc_repository_hook`.
+- Requests are retried on rate limiting (429, honouring `Retry-After`) and on 502, 503, 504 and connection errors, with exponential backoff. `POST` is retried only on 429.
